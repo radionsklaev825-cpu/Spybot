@@ -26,6 +26,7 @@ PORT = int(os.getenv("PORT", "10000"))
 WEBHOOK_PATH = "telegram-webhook"
 
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>()]+")
+USERNAME_RE = re.compile(r"^@?([A-Za-z0-9_]{5,32})$")
 SHORTENERS = {
     "bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly",
     "rb.gy", "shorturl.at", "rebrand.ly",
@@ -49,6 +50,29 @@ def get_domain(url: str) -> str:
         return (urlparse(candidate).hostname or "").lower().strip(".")
     except ValueError:
         return ""
+
+
+
+def analyze_username(value: str) -> str | None:
+    """Return a safe response for a Telegram username, or None if it is not one."""
+    match = USERNAME_RE.fullmatch((value or "").strip())
+    if not match:
+        return None
+
+    username = match.group(1)
+    profile_url = f"https://t.me/{username}"
+    return (
+        f"Проверка Telegram-имени: @{username}\\n\\n"
+        f"Публичная ссылка профиля: {profile_url}\\n\\n"
+        "Важно: Telegram Bot API не позволяет получить полный профиль "
+        "произвольного человека только по @username. Поэтому я не могу "
+        "достоверно показать его личные данные или определить его аккаунты "
+        "в других соцсетях. Совпадение ника на разных сайтах не доказывает, "
+        "что это один и тот же человек.\\n\\n"
+        "Перед общением проверь сам профиль в Telegram: дату и контекст "
+        "сообщения, общие группы, историю общения и наличие подозрительных "
+        "просьб. Не отправляй коды входа, пароли и платёжные данные."
+    )
 
 
 def analyze_message(text: str) -> str:
@@ -131,6 +155,10 @@ async def analyze(
     text = message.text or message.caption or ""
     if not text.strip():
         await message.reply_text("Пришли текст сообщения или ссылку.")
+        return
+    username_result = analyze_username(text.strip())
+    if username_result:
+        await message.reply_text(username_result, disable_web_page_preview=True)
         return
     await message.reply_text(analyze_message(text))
 
