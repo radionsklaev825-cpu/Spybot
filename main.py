@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import re
@@ -159,6 +160,14 @@ def main() -> None:
     webhook_url = (
         f"https://{RENDER_EXTERNAL_HOSTNAME}/{WEBHOOK_PATH}"
     )
+
+    # Python 3.14 no longer implicitly creates a current event loop
+    # for the main thread. PTB 21.x run_webhook expects one to exist.
+    try:
+        asyncio.get_event_loop()
+    except RuntimeError:
+        asyncio.set_event_loop(asyncio.new_event_loop())
+
     logger.info("Запускаю Spy bot через Telegram webhook")
     app.run_webhook(
         listen="0.0.0.0",
